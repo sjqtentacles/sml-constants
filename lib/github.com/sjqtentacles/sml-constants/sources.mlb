@@ -1,0 +1,11 @@
+(* Source files for the sml-constants library, in dependency order.
+
+   The vendored sml-units sources are loaded FIRST so that `structure Units`
+   (and its signature `UNITS`) are in scope for constants.sig / constants.sml. *)
+
+$(SML_LIB)/basis/basis.mlb
+
+../sml-units/units.mlb
+
+constants.sig
+constants.sml
