@@ -15,11 +15,12 @@ dependencies to fetch, no FFI, no threads, no clock, no randomness: the same
 inputs always produce the same outputs under **MLton** and **Poly/ML**.
 
 - The seven constants fixed exactly by the **2019 SI redefinition**
-  (`speedOfLight`, `planck`, `elementaryCharge`, `boltzmann`, `avogadro`, plus
-  the conventional `standardGravity`) carry their exact defining values.
+  (`speedOfLight`, `planck`, `elementaryCharge`, `boltzmann`, `avogadro`,
+  `caesiumHyperfine`, `luminousEfficacy`) carry their exact defining values, as
+  does the conventional `standardGravity`. `gasConstant` (`N_A k`) and
+  `stefanBoltzmann` (`2 pi^5 k^4 / (15 h^3 c^2)`) are computed from them.
 - The measured constants (`gravitational`, `electronMass`, `protonMass`,
-  `vacuumPermeability`, `vacuumPermittivity`, `gasConstant`, `stefanBoltzmann`,
-  `fineStructure`) use the **CODATA 2018** recommended values.
+  `vacuumPermeability`, `vacuumPermittivity`, `fineStructure`) use the **CODATA 2018** recommended values.
 - Derived helpers: `photonEnergy` (E = h f), `photonMomentum` (p = h f / c),
   `deBroglie` (lambda = h / m v).
 
@@ -32,7 +33,8 @@ is byte-for-byte identical to the upstream library, verified with
 `sources.mlb`. Each constant is then defined as a genuine `Units.quantity`,
 built compositionally from the `sml-units` catalogue of named SI units (so the
 dimensions are computed by `sml-units`, not asserted by hand). The vendored
-structure is re-exported as `Constants.Units`, so callers get the full
+structure is re-exported as `Constants.Units` (with the same types as the
+top-level `Units`, so quantities from either mix), so callers get the full
 dimensional-arithmetic API for free.
 
 This is the **true integration** path described in the build plan (not the
@@ -52,6 +54,8 @@ structure Constants : sig
   val elementaryCharge : Units.quantity   (* e   = 1.602176634e-19 C   *)
   val boltzmann        : Units.quantity   (* k   = 1.380649e-23 J/K    *)
   val avogadro         : Units.quantity   (* N_A = 6.02214076e23 /mol  *)
+  val caesiumHyperfine : Units.quantity   (* dnu = 9192631770 Hz       *)
+  val luminousEfficacy : Units.quantity   (* K_cd = 683 lm/W           *)
 
   (* derived / CODATA-2018 measured constants *)
   val reducedPlanck      : Units.quantity (* hbar = h/(2 pi)           *)
@@ -66,7 +70,7 @@ structure Constants : sig
   val standardGravity    : Units.quantity (* g_0 = 9.80665 m/s^2       *)
 
   val value          : Units.quantity -> real                      (* SI magnitude   *)
-  val valueIn        : Units.quantity * Units.quantity -> real      (* magnitude in u *)
+  val valueIn        : Units.quantity * Units.quantity -> real      (* magnitude in u; Units.Dimension on a mismatch *)
   val photonEnergy   : real -> Units.quantity                       (* E = h f        *)
   val photonMomentum : real -> Units.quantity                       (* p = h f / c    *)
   val deBroglie      : real * real -> Units.quantity                (* h / (m v)      *)
@@ -81,7 +85,7 @@ val () = print (Units.Dim.toString (Units.dim Constants.planck))  (* "kg m^2 s^-
 
 (* derived relations, checked within epsilon *)
 val hbar = Constants.value Constants.reducedPlanck
-val ok   = Real.abs (hbar - Constants.value Constants.planck / 6.283185307) < 1e~15
+val ok   = Real.abs (hbar - Constants.value Constants.planck / 6.283185307) < 1e~9 * hbar
 
 (* photon energy of green light *)
 val e = Constants.value (Constants.photonEnergy 5.45e14)          (* ~3.61e-19 J *)
@@ -152,14 +156,14 @@ examples/
   demo.sml       constant tour + derived relations + conversions
 test/
   harness.sml    shared assertion harness
-  test.sml       exact values, derived relations, dimensions (44 checks)
+  test.sml       exact values, derived relations, dimensions (55 checks)
   entry.sml / main.sml
 tools/polybuild  Poly/ML build wrapper
 ```
 
 ## Tests
 
-44 deterministic checks: the five 2019-SI defining constants matched to full
+55 deterministic checks: the seven 2019-SI defining constants matched to full
 `Real.==` precision; CODATA-2018 measured constants to a tight relative
 tolerance; the derived relations `hbar = h/(2 pi)`, `R = N_A k`, and
 `c = 1/sqrt(mu0 eps0)` within epsilon; the runtime dimension of every constant

@@ -33,6 +33,8 @@ struct
       val () = checkExact "e  = 1.602176634e-19 C" (1.602176634e~19, C.value C.elementaryCharge)
       val () = checkExact "k  = 1.380649e-23 J/K" (1.380649e~23, C.value C.boltzmann)
       val () = checkExact "NA = 6.02214076e23 /mol" (6.02214076e23, C.value C.avogadro)
+      val () = checkExact "dnu= 9192631770 Hz" (9192631770.0, C.value C.caesiumHyperfine)
+      val () = checkExact "Kcd= 683 lm/W" (683.0, C.value C.luminousEfficacy)
       val () = checkExact "g0 = 9.80665 m/s^2" (9.80665, C.value C.standardGravity)
 
       val () = section "Measured constants: CODATA 2018 recommended values"
@@ -41,8 +43,9 @@ struct
       val () = checkRel "m_p= 1.67262192369e-27" (1.67262192369e~27, C.value C.protonMass, 1e~12)
       val () = checkRel "mu0= 1.25663706212e-6" (1.25663706212e~6, C.value C.vacuumPermeability, 1e~12)
       val () = checkRel "eps0=8.8541878128e-12" (8.8541878128e~12, C.value C.vacuumPermittivity, 1e~12)
-      val () = checkRel "R  = 8.314462618" (8.314462618, C.value C.gasConstant, 1e~12)
-      val () = checkRel "sigma=5.670374419e-8" (5.670374419e~8, C.value C.stefanBoltzmann, 1e~12)
+      (* exact in the 2019 SI: R is the exact product N_A k *)
+      val () = checkRel "R  = 8.31446261815324" (8.31446261815324, C.value C.gasConstant, 1e~15)
+      val () = checkRel "sigma=5.67037441918443e-8" (5.67037441918443e~8, C.value C.stefanBoltzmann, 1e~14)
       val () = checkRel "alpha=7.2973525693e-3" (7.2973525693e~3, C.value C.fineStructure, 1e~12)
 
       val () = section "Derived relations (within epsilon)"
@@ -53,7 +56,16 @@ struct
                  (1.054571817e~34, C.value C.reducedPlanck, 1e~8)
       (* R = N_A * k *)
       val () = checkRel "R = N_A * k"
-                 (C.value C.avogadro * C.value C.boltzmann, C.value C.gasConstant, 1e~9)
+                 (C.value C.avogadro * C.value C.boltzmann, C.value C.gasConstant, 1e~15)
+      (* sigma = 2 pi^5 k^4 / (15 h^3 c^2), grouped to stay near 1 in magnitude *)
+      val () =
+        let
+          val k = C.value C.boltzmann and h = C.value C.planck and c = C.value C.speedOfLight
+          val koh = k / h
+        in checkRel "sigma = 2 pi^5 k^4/(15 h^3 c^2)"
+             (2.0 * pi * pi * pi * pi * pi / 15.0 * koh * koh * koh * k / (c * c),
+              C.value C.stefanBoltzmann, 1e~14)
+        end
       (* c = 1 / sqrt(mu0 * eps0) *)
       val () = checkRel "c = 1/sqrt(mu0 eps0)"
                  (C.value C.speedOfLight,
@@ -66,6 +78,8 @@ struct
       val () = checkDim "e  : s A"         ("s A", C.elementaryCharge)
       val () = checkDim "k  : kg m^2 s^-2 K^-1" ("kg m^2 s^-2 K^-1", C.boltzmann)
       val () = checkDim "NA : mol^-1"      ("mol^-1", C.avogadro)
+      val () = checkDim "dnu: s^-1"        ("s^-1", C.caesiumHyperfine)
+      val () = checkDim "Kcd: kg^-1 m^-2 s^3 cd" ("kg^-1 m^-2 s^3 cd", C.luminousEfficacy)
       val () = checkDim "G  : kg^-1 m^3 s^-2" ("kg^-1 m^3 s^-2", C.gravitational)
       val () = checkDim "m_e: kg"          ("kg", C.electronMass)
       val () = checkDim "mu0: kg m s^-2 A^-2" ("kg m s^-2 A^-2", C.vacuumPermeability)
@@ -100,6 +114,24 @@ struct
       (* c in km/h = c * 3.6 *)
       val () = checkClose "c = 1079252848.8 km/h"
                  (299792458.0 * 3.6, C.value C.speedOfLight * 3.6, 1e~3)
+
+      val kmPerHour = U./ (U.Prefix.kilo U.Units.metre, U.Units.hour)
+      val () = checkRel "valueIn (c, km/h) = 1079252848.8"
+                 (1079252848.8, C.valueIn (C.speedOfLight, kmPerHour), 1e~14)
+      fun raisesDimension f =
+        (ignore (f () : real); false) handle U.Dimension => true | _ => false
+      val () = check "valueIn (c, second) raises Dimension"
+                 (raisesDimension (fn () => C.valueIn (C.speedOfLight, U.Units.second)))
+      val () = check "valueIn (alpha, metre) raises Dimension"
+                 (raisesDimension (fn () => C.valueIn (C.fineStructure, U.Units.metre)))
+
+      val () = section "Constants.Units shares its types with the top-level Units"
+      val () = checkString "Units.dim of a constant"
+                 ("kg m^2 s^-1", Units.Dim.toString (Units.dim C.planck))
+      val () = checkExact "Units.+ of a constant and a Units quantity" (299792459.0,
+                 Units.magnitude (Units.+ (C.speedOfLight, Units./ (Units.Units.metre, Units.Units.second))))
+      val () = check "Dim.t is shared"
+                 (Units.Dim.equal (Units.Dim.mass, U.dim C.electronMass))
 
       val () = section "Dimensional safety (mismatched + raises)"
       val () = checkRaises "c + h raises Dimension"

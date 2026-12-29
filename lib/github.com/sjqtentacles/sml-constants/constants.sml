@@ -30,6 +30,7 @@ struct
   val coulomb  = Units.Units.coulomb
   val volt     = Units.Units.volt
   val hertz    = Units.Units.hertz
+  val candela  = Units.Units.candela
 
   val pi = 3.14159265358979323846
 
@@ -40,14 +41,12 @@ struct
   val action     = mul (joule, second)                    (* J s    *)
   val perMole    = divq (Units.scalar 1.0, mole)          (* mol^-1 *)
   val jPerK      = divq (joule, kelvin)                   (* J/K    *)
-  val jPerMolK   = divq (joule, mul (mole, kelvin))       (* J/(mol K) *)
   val metre3     = mul (mul (metre, metre), metre)        (* m^3    *)
   val gravUnit   = divq (metre3, mul (kilogram, mul (second, second)))
                                                           (* m^3 kg^-1 s^-2 *)
   val permUnit   = divq (newton, mul (ampere, ampere))    (* N/A^2  *)
   val permitUnit = divq (coulomb, mul (volt, metre))      (* F/m = C/(V m) *)
-  val kelvin4    = mul (mul (kelvin, kelvin), mul (kelvin, kelvin))
-  val sigmaUnit  = divq (watt, mul (mul (metre, metre), kelvin4)) (* W m^-2 K^-4 *)
+  val lmPerW     = divq (candela, watt)     (* lm/W = cd sr/W, sr being 1 *)
   val momentum   = mul (kilogram, velocity)               (* kg m/s *)
 
   (* ---- Defining (exact) constants of the 2019 SI redefinition ---- *)
@@ -56,6 +55,8 @@ struct
   val elementaryCharge = scl (1.602176634e~19,  coulomb)
   val boltzmann        = scl (1.380649e~23,     jPerK)
   val avogadro         = scl (6.02214076e23,    perMole)
+  val caesiumHyperfine = scl (9192631770.0,     hertz)
+  val luminousEfficacy = scl (683.0,            lmPerW)
 
   (* ---- Derived / measured constants ---- *)
   (* hbar defined directly from h so the relation hbar = h/(2 pi) is exact. *)
@@ -65,14 +66,22 @@ struct
   val protonMass         = scl (1.67262192369e~27,  kilogram)
   val vacuumPermeability = scl (1.25663706212e~6,   permUnit)
   val vacuumPermittivity = scl (8.8541878128e~12,   permitUnit)
-  val gasConstant        = scl (8.314462618,        jPerMolK)
-  val stefanBoltzmann    = scl (5.670374419e~8,     sigmaUnit)
+  (* R = N_A k and sigma = 2 pi^5 k^4 / (15 h^3 c^2) follow from the defining
+     constants, so they are computed rather than typed in rounded. *)
+  val gasConstant        = mul (avogadro, boltzmann)
+  val stefanBoltzmann    =
+    let
+      val k2 = mul (boltzmann, boltzmann)
+      val h3 = mul (planck, mul (planck, planck))
+      val c2 = mul (speedOfLight, speedOfLight)
+      val pi5 = pi * pi * pi * pi * pi
+    in scl (2.0 * pi5 / 15.0, divq (mul (k2, k2), mul (h3, c2))) end
   val fineStructure      = Units.scalar 7.2973525693e~3
   val standardGravity    = scl (9.80665,            accel)
 
   (* ---- Convenience accessors ---- *)
   fun value q = Units.magnitude q
-  fun valueIn (q, u) = Units.magnitude (divq (q, u))
+  fun valueIn (q, u) = Units.convert (q, u)
 
   (* ---- Derived physical relations ---- *)
   fun photonEnergy f = scl (f, mul (planck, hertz))            (* E = h f *)
