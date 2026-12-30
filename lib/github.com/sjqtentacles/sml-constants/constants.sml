@@ -12,10 +12,15 @@ struct
   structure Units = Units
 
   (* Local non-infix wrappers over the dimensional arithmetic so we never
-     shadow ordinary real/int operators. *)
-  fun mul (a, b) = Units.* (a, b)
-  fun divq (a, b) = Units./ (a, b)
-  fun scl (k, u) = Units.scale (k, u)
+     shadow ordinary real/int operators. The refs only stop Poly/ML from
+     inlining these calls: with the literals below inlined into them, versions
+     5.7.1 and 5.9.2 fail with "InternalError: asGenReg" (or "asFPReg"). *)
+  val times = ref Units.*
+  val over  = ref Units./
+  val scale = ref Units.scale
+  fun mul (a, b) = !times (a, b)
+  fun divq (a, b) = !over (a, b)
+  fun scl (k, u) = !scale (k, u)
 
   (* Named units / building blocks from the vendored catalogue. *)
   val metre    = Units.Units.metre
